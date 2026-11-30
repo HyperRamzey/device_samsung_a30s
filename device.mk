@@ -90,8 +90,10 @@ TARGET_DEVICE := a30s
 TARGET_SOC := exynos7904
 
 # Bootanimation
-TARGET_SCREEN_HEIGHT := 2280
-TARGET_SCREEN_WIDTH := 1080
+# The SM-A307FN panel is 720x1560 (docs/40-DEVICE-INVARIANTS.md). These feed
+# lineage_bootanimation, so they must be the panel size, not another SKU's.
+TARGET_SCREEN_HEIGHT := 1560
+TARGET_SCREEN_WIDTH := 720
 
 # Fingerprint
 PRODUCT_PACKAGES += \
@@ -141,11 +143,10 @@ PRODUCT_PACKAGES += \
 # beside it is what LOCAL_PREBUILT_JNI_LIBS does for make-based prebuilts, and it
 # leaves the APK byte-identical.
 #
-# libksud.so and libmagiskboot.so must keep their executable bit through the
-# copy: the manager does not load them, it RUNS them. KsuCli builds its root
-# shell from `<nativeLibraryDir>/libksud.so` (ksud's own su server) and hands
-# libmagiskboot.so to `ksud install`, which copies it to /data/adb/ksu/bin and
-# executes it. With the 0644 that unzip produces, a fresh install dies with
+# libksud.so must keep its executable bit through the copy: the manager does
+# not load it, it RUNS it. KsuCli builds its root shell from
+# `<nativeLibraryDir>/libksud.so` (ksud's own su server). With the 0644 that
+# unzip produces, a fresh install dies with
 #
 #   W KsuCli: Caused by: java.io.IOException:
 #       Cannot run program "/system/app/KernelSU/lib/arm64/libksud.so":
@@ -155,9 +156,9 @@ PRODUCT_PACKAGES += \
 # with rm -f + cp, so the staged file keeps the source mode - but that is NOT what
 # the image gets: mkfs.erofs calls libcutils fs_config(), and the generic
 # "system/app/*" rule there forces 0644 on everything below it. The executable bit
-# is therefore declared in system/core/libcutils/fs_config.cpp (two explicit 00755
-# entries), which is the only lever that reaches the image. Verify on the mounted
-# built system.img, never on the staged tree.
+# is therefore declared in system/core/libcutils/fs_config.cpp (one explicit 00755
+# entry for libksud.so), which is the only lever that reaches the image. Verify on
+# the mounted built system.img, never on the staged tree.
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/prebuilt/kernelsu-libs/arm64/libadbroot.so:$(TARGET_COPY_OUT_SYSTEM)/app/KernelSU/lib/arm64/libadbroot.so \
     $(LOCAL_PATH)/prebuilt/kernelsu-libs/arm64/libandroidx.graphics.path.so:$(TARGET_COPY_OUT_SYSTEM)/app/KernelSU/lib/arm64/libandroidx.graphics.path.so \
@@ -196,9 +197,9 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/adb_keys_empty:$(TARGET_COPY_OUT_PRODUCT)/etc/security/adb_keys
 
 # libmagiskboot.so is deliberately absent from PRODUCT_COPY_FILES. BakaSU's APK
-# does not ship one: its ksud does not repack boot images on this device, and
+# does not ship one; its ksud does not repack boot images on this device, and
 # every image here is flashed from a host-side build. The stale 00755 entry for
-# it in system/core/libcutils/fs_config.cpp is therefore dead but harmless.
+# it in system/core/libcutils/fs_config.cpp has been removed.
 #
 # The two androidx libraries are new with this APK and are loaded, not executed:
 # they sit beside the APK at 0644 so System.loadLibrary resolves them from
@@ -383,9 +384,6 @@ PRODUCT_PROPERTY_OVERRIDES += \
     dalvik.vm.background-dex2oat-threads=8 \
     dalvik.vm.background-dex2oat-cpu-set=0,1,2,3,4,5,6,7
 
-
-# Service definition; starts on sys.boot_completed=1, see the file for why.
-PRODUCT_COPY_FILES += \
 
 # Derp charger-token-boot handoff.
 #

@@ -18,8 +18,9 @@ TARGET_SCREEN_DENSITY := 280
 # Kernel cmdline — REQUIRED: first_stage init locates fstab.${hardware} and
 # init.${hardware}.rc via androidboot.hardware. Known-good TWRP/OrangeFox and stock
 # images all carry this; our mkbootimg images had an empty cmdline field (bootloop).
+# build/make passes BOARD_KERNEL_CMDLINE to mkbootimg through
+# INTERNAL_BOOTIMAGE_ARGS; repeating it in BOARD_MKBOOTIMG_ARGS only duplicated it.
 BOARD_KERNEL_CMDLINE := androidboot.hardware=exynos7904 psi=1
-BOARD_MKBOOTIMG_ARGS += --cmdline "$(BOARD_KERNEL_CMDLINE)"
 
 TARGET_KERNEL_CONFIG := full/exynos7885-a30s_defconfig
 # Use prebuilt clang for host tools (Debian gcc-14 errors on implicit decls in 4.4 vendor scripts)
@@ -31,30 +32,54 @@ TARGET_KERNEL_ADDITIONAL_FLAGS := HOSTCC=$(shell pwd)/prebuilts/clang/host/linux
 
 # Partitions
 #
-# Geometry is the LIVE one, re-measured 2026-10-09 from both the recovery and
-# the booted kernel and recorded in docs/40-DEVICE-INVARIANTS.md:
+# BOARD_SYSTEMIMAGE_PARTITION_SIZE is the hard cap build/make asserts the
+# system image against (assert-max-image-size, build/make/core/Makefile), so
+# it must describe the partition table the build will actually be flashed
+# onto, not an artifact that is merely shipped.
+#
+# Live layout, measured 2026-11-30 on the booted device as root:
+#     adb -s RF8M834JT4D shell 'su -c "blockdev --getsize64 /dev/block/by-name/system"'
+#     -> 2600468480
+#   by-name/system -> /dev/block/mmcblk0p25; 2600468480 / 512 = 5079040
+#   sectors = 2480 MiB. docs/40-DEVICE-INVARIANTS.md re-measured the same
+#   value twice; docs/60-WORKSTREAMS.md:25 records the ODIN restore to this
+#   stock geometry and the v12.13 build + full flash on it.
 #   p25 system = 2,600,468,480 B (2480 MiB)
 #   p26 vendor =   268,435,456 B ( 256 MiB)
-# These MUST match, because PARTITION_SIZE is the hard cap on the image and the
-# block OTA writes every block the transfer list names.
 #
-# The tree was re-imported on 2026-10-22 with 4194304000/645922816 (an ODIN
-# restore had already reset the partitions back to the stock sizes). Those
-# values cannot flash: the ext4 images they produce are 3.0 GiB/277 MiB, i.e.
-# larger than the partitions.
+# The 2026-11-15 repartitioner (hm_mod/erofs_repart_zip/repart_eroefs.sh,
+# T25/TE25/SZ25 = 2900 MiB; shipped as erofs_repartitioner_a30s_swap1536.zip
+# in v0.8.0 and v0.8.1) has NOT been applied to this device. It is the
+# CONDITIONAL target, not the current one: 3,040,870,400 B (2900 MiB =
+# 5,939,200 sectors), which dcf37cf committed as this cap on 2026-11-19.
+# Bump this value to 3040870400 ONLY together with actually flashing that
+# repartitioner zip, then verify the live device with
+# `blockdev --getsize64 /dev/block/by-name/system` -> 3040870400.
 #
-# FIX: build system and vendor as EROFS (as this tree did before the re-import,
-# commit "BoardConfigCommon: build system and vendor images as erofs",
-# 2026-10-08). EROFS output is content-sized and compressed:
+# EROFS images are content-sized: the current testing image is 2,061,148,588 B
+# and the staged GApps image 2,486,620,160 B, so both fit the live 2480 MiB
+# partition. The GApps one leaves only 113,848,320 B (~108.6 MiB) of headroom,
+# below the repartitioner's own 500 MiB update margin - that is why the
+# repartitioner exists.
+#
+# do_flash_full.sh:162-176 refuses to write an image larger than the live
+# partition, so a too-large cap is fail-closed, not fatal; the cap should
+# still describe the device this tree builds and flashes.
+#
+# The tree was re-imported on 2026-10-22 with 4194304000/645922816; those
+# values cannot flash (the ext4 images they produce are 3.0 GiB/277 MiB,
+# larger than the partitions). FIX: build system and vendor as EROFS (as this
+# tree did before the re-import, commit "BoardConfigCommon: build system and
+# vendor images as erofs", 2026-10-08). EROFS output is content-sized and
+# compressed:
 #   Oct-13 image: system 2,074,411,008 B (506,448 blocks), vendor 155,131,904 B
-# Both fit the live geometry with room to spare. The 4.4 kernel has
-# CONFIG_EROFS_FS(_ZIP)=y and supports the LZ4 0padding format that the default
-# BOARD_EROFS_COMPRESSOR (lz4hc,9) emits; fstab.exynos7904 already carries both
-# the ext4 and erofs lines.
+# The 4.4 kernel has CONFIG_EROFS_FS(_ZIP)=y and supports the LZ4 0padding
+# format that the default BOARD_EROFS_COMPRESSOR (lz4hc,9) emits;
+# fstab.exynos7904 already carries both the ext4 and erofs lines.
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 55574528
 BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := erofs
-BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3040870400
+BOARD_SYSTEMIMAGE_PARTITION_SIZE := 2600468480
 BOARD_CACHEIMAGE_PARTITION_SIZE := 209715200
 BOARD_VENDORIMAGE_PARTITION_SIZE   := 268435456
 
