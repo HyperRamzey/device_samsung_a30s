@@ -68,7 +68,16 @@ PRODUCT_NAME := lineage_a30s_testing
 # would have silently de-tested the device. The double-suffix guard in
 # packages/apps/Updater keeps the in-app Testing channel from asking for
 # a30s_testing_testing.json.
-DEVICE_PACKAGE_OVERLAYS += $(LOCAL_PATH)/overlay-lineage-testing
+#
+# PREPEND, do not append. This product inherits lineage_a30s.mk, which has already
+# added overlay-lineage-release to DEVICE_PACKAGE_OVERLAYS. build/make exports the
+# list in order and Soong hands it to aapt2 reversed; measured on this tree's
+# aapt2 (r563880c): `-R @list` with [ov1, ov2] resolves a resource both overlays
+# define to ov2's value, i.e. the LAST entry wins. Appending testing therefore
+# left the RELEASE URL in the built Updater.apk (out_testing, 2026-12-03).
+# Prepending puts overlay-lineage-testing last in Soong's list, so the tester
+# feed wins.
+DEVICE_PACKAGE_OVERLAYS := $(LOCAL_PATH)/overlay-lineage-testing $(DEVICE_PACKAGE_OVERLAYS)
 
 PRODUCT_PRODUCT_PROPERTIES += \
     service.adb.root=1
