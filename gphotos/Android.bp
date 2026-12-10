@@ -22,7 +22,7 @@
 // the app afterwards.
 //
 // Source and sha256 of every file: the comment block above the
-// derp-gphotos-install PRODUCT_COPY_FILES entries in device.mk.
+// derp_gphotos_* PRODUCT_PACKAGES entry in device.mk.
 // Full decision record: docs/projects/PHOTOS-APP.md.
 
 prebuilt_etc {

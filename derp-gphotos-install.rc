@@ -3,7 +3,8 @@
 # Google Photos is bundle-only: the base APK requires base__abi and base__density
 # splits, so a single preinstalled APK has undefined resource ids and the app
 # crashes on launch (Resources$NotFoundException on drawable/photos_tabbar_photos_icon).
-# The splits are staged read-only under /system/etc/derp-gphotos by PRODUCT_COPY_FILES
+# The splits are staged read-only under /system/etc/derp-gphotos by the prebuilt_etc
+# modules in gphotos/Android.bp (PRODUCT_COPY_FILES rejects any %.apk destination)
 # and installed as one multi-package session on the first boot of a clean /data.
 # Rationale, measurements and the crash text: docs/projects/PHOTOS-APP.md
 #

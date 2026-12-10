@@ -3,7 +3,8 @@
 # Preserved at /root/backup/a30s_gphotos_prebuilt_20260925.tar ; Android.bp stays tracked.
 prebuilt/*.apk
 
-# Google Photos bundle parts (base + config splits) staged by PRODUCT_COPY_FILES.
-# ~73 MB total, over GitHub 100 MB per-file limit is not the issue but they are build
-# inputs downloaded from APKPure; sha256 of each is recorded in device.mk.
+# Google Photos bundle parts (base + config splits), installed by the prebuilt_etc
+# modules in gphotos/Android.bp. They are ignored because they are downloaded build
+# inputs, not source (~74 MB total; the largest file is 40,137,761 B, under GitHub's
+# 100 MB per-file limit). sha256 of each is recorded in device.mk.
 gphotos/*.apk

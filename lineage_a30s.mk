@@ -5,7 +5,19 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/product_launched_with_p.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
-$(call inherit-product, $(SRC_TARGET_DIR)/product/non_ab_device.mk)
+
+# GitHub issue #12: build/make/target/product/non_ab_device.mk has exactly one
+# effect, `PRODUCT_PACKAGES += applypatch`, and applypatch is the only module that
+# installs vendor_flash_recovery.rc. That rc's
+# `on property:persist.vendor.recovery_update=true` trigger makes init run
+# install-recovery.sh, which writes /vendor/etc/recovery.img over OrangeFox on
+# first boot (measured 2026-12-10 on the 2026-11-20 zips). So this product does not
+# inherit non_ab_device.mk. A `PRODUCT_PACKAGES := $(filter-out applypatch,...)`
+# here cannot do that: inherit-product stores only @inherit: tags in the variable
+# while this makefile is evaluated and expands them afterwards, so the filter never
+# sees the inherited word (measured 2026-12-10 with the tree's own ckati). The rc
+# is emptied too (bootable/deprecated-ota/applypatch/vendor_flash_recovery.rc),
+# and hm_mod/gate_vendor_recovery.sh asserts the result on the staged vendor image.
 
 # Security / ADB authentication policy (GitHub issues #2, #10):
 #
@@ -36,11 +48,11 @@ $(call inherit-product, device/samsung/a30s/device.mk)
 PRODUCT_DEVICE := a30s
 PRODUCT_NAME := lineage_a30s
 
-# OTA: the clean build updates from a30s.json. Each of the three products adds exactly
-# one overlay directory carrying updater_server_url (release / testing / gapps), so the
-# feed can never be inherited from the wrong variant the way it was when the string sat
-# in the shared overlay-lineage/ -- see overlay-lineage-release/.../strings.xml and
-# hm_mod/gate_ota_channel.sh, which asserts the URL in the built Updater.apk.
+# OTA: the clean build updates from a30s.json. Testing and GApps inherit this line and
+# PREPEND their own overlay directory, because the first entry in the make list has
+# priority in aapt2's overlay merge (see lineage_a30s_testing.mk for the ordering
+# evidence). The URL used to sit in the shared overlay-lineage/, so every product
+# polled a30s.json; hm_mod/gate_ota_channel.sh asserts the URL in the built Updater.apk.
 DEVICE_PACKAGE_OVERLAYS += $(LOCAL_PATH)/overlay-lineage-release
 
 PRODUCT_MODEL := SM-A307F
@@ -63,12 +75,12 @@ PRODUCT_PACKAGES += AGC GooglePhotosGalleryOverlay
 
 # Stock Gallery is not shipped on this device: Google Photos is the photos/gallery
 # app (installed at first boot by derp-gphotos-install.rc, see device.mk and
-# docs/projects/PHOTOS-APP.md). The removal that actually took effect is the deleted
-# Gallery2 line in vendor/lineage/config/common_mobile.mk. This filter is a
-# belt-and-braces net for the same name coming back through another inherit;
-# measured on its own it removed nothing (Gallery2.apk stayed in
-# out/soong/installs-lineage_a30s.mk and in the system image), which is why the
-# upstream config edit is the primary fix. Re-check both after a `repo sync`:
-# docs/45-FORK-UPSTREAM-MERGES.md.
-PRODUCT_PACKAGES := $(filter-out Gallery2,$(PRODUCT_PACKAGES))
+# docs/projects/PHOTOS-APP.md). Gallery2 was dropped from
+# vendor/lineage/config/common_mobile.mk (5f3920e); the other source,
+# build/make/target/product/handheld_product.mk, adds it only when LINEAGE_BUILD is
+# empty, which breakfast does not leave on this tree. A PRODUCT_PACKAGES filter
+# cannot remove an inherited package (same @inherit: mechanism as the applypatch
+# note above; measured 2026-10-31 in out/soong/installs-lineage_a30s.mk and
+# 2026-12-10 with ckati), so there is none. Re-check the vendor edit after a
+# `repo sync`: docs/45-FORK-UPSTREAM-MERGES.md.
 
