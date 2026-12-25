@@ -4,15 +4,15 @@
             "maintainer": "HyperRamzey",
             "oem": "Samsung",
             "device": "Galaxy A30s",
-            "filename": "crDroidAndroid-16.0-20261120-a30s_testing-v12.13-testing.zip",
-            "download": "https://github.com/HyperRamzey/device_samsung_a30s/releases/download/0.8.1/crDroidAndroid-16.0-20261120-a30s_testing-v12.13-testing.zip",
-            "timestamp": 1795132800,
-            "sha256": "eff8f7fefad9e15efefb3c548696a040ae86179aea678fc39939fdf2109d8ae1",
-            "size": 1814393491,
-            "version": "12.13",
+            "filename": "crDroidAndroid-16.0-20261224-a30s_testing-v12.14-testing.zip",
+            "download": "https://github.com/HyperRamzey/device_samsung_a30s/releases/download/0.8.9/crDroidAndroid-16.0-20261224-a30s_testing-v12.14-testing.zip",
+            "timestamp": 1798070400,
+            "sha256": "3b9f1f0bbec7f8037903f29967815c8ed6cd6848bed748e400bb4b711a548bbd",
+            "size": 1816222166,
+            "version": "12.14",
             "os_sdk_level": 36,
             "buildtype": "Testing",
-            "md5": "a9048f1fdd81221c18dfa4796c54a39c"
+            "md5": "6808b68491d12dcd80182c4c56a81fdd"
         }
     ]
 }
