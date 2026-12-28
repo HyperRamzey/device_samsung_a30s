@@ -100,4 +100,9 @@
          -->
    <string translatable="false" name="config_mainBuiltInDisplayCutout">M 0,0 H -67.42857142857143 V 30.85714285714286 H 67.42857142857143 V 0 H 0 Z @dp</string>
    <string translatable="false" name="config_mainBuiltInDisplayCutoutRectApproximation">@*android:string/config_mainBuiltInDisplayCutout</string>
+
+    <!-- Raise extra_free_kbytes from the 720x1560 3-buffer formula (13162 KB) to 24576 KB
+         (docs/15 §22.3) so kswapd reclaims ahead of sustained high-order / benchmark
+         allocations on 3 GB DRAM, and ProcessList.updateOomLevels() writes 24576 natively. -->
+    <integer name="config_extraFreeKbytesAbsolute">24576</integer>
 </resources>

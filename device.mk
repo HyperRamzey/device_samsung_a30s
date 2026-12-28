@@ -77,7 +77,7 @@ PRODUCT_PRODUCT_PROPERTIES += \
     ro.lmk.kill_heaviest_task=true \
     ro.lmk.kill_timeout_ms=100 \
     ro.lmk.use_minfree_levels=true \
-    ro.lmk.minfree_levels=18432:0,23040:100,27648:200,32256:250,55296:850,80640:950 \
+    ro.lmk.minfree_levels=4096:0,12288:100,16384:200,24576:250,61440:900,81920:950 \
     ro.lmk.swap_util_max=90 \
     ro.lmk.swap_free_low_percentage=10 \
     ro.lmk.thrashing_limit=30 \
@@ -322,8 +322,14 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # changed nothing - kernel PSI was only half the feature.
 #
 # Sized for THIS device (2.7 GB / 3860 mAh), not copied from a 4 GB reference:
-#   * minfree_levels follow the AOSP ladder whose top tier (80640 pages =
-#     315 MB) suits 2.7 GB. Units are pages:score.
+#   * minfree_levels keep cached tiers high (240/320 MiB = 61440/81920 pages)
+#     and background/visible tiers at 48/64/96 MiB (12288/16384/24576), while
+#     lowering adj-0 to 16 MiB (4096 pages): with zone Normal high=24094 pages
+#     (94.1 MiB) and ~6356 CMA pages, lowmem_scan's other_free is negative
+#     under kswapd, leaving other_file as the sole gate; unpinned mapped code
+#     (mapped - unevictable) is ~45.1 MiB, so 48 MiB clipped 1.60 GiB
+#     foreground workloads while 584 MiB swap was still free.
+#     ProcessList.updateOomLevels() parses ro.lmk.minfree_levels into LMK_TARGET.
 #   * upgrade_pressure=60 lets lmkd escalate to the medium PSI level while
 #     ~40% of the window is still clean; downgrade_pressure=100 so it backs
 #     off only once pressure fully clears. Aggressive escalation is correct
@@ -348,7 +354,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.lmk.kill_heaviest_task=true \
     ro.lmk.kill_timeout_ms=100 \
     ro.lmk.use_minfree_levels=true \
-    ro.lmk.minfree_levels=18432:0,23040:100,27648:200,32256:250,55296:850,80640:950 \
+    ro.lmk.minfree_levels=4096:0,12288:100,16384:200,24576:250,61440:900,81920:950 \
     ro.lmk.swap_util_max=90 \
     ro.lmk.swap_free_low_percentage=10 \
     ro.lmk.thrashing_limit=30 \
