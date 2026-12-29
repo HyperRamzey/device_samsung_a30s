@@ -46,44 +46,18 @@ $(call inherit-product, frameworks/native/build/phone-xhdpi-4096-dalvik-heap.mk)
 # Undo: delete vendor/lineage/release/aconfig/bp4a/android.app/ and the flag is gone from
 # every a30s product again (the crash loop returns on the GApps build).
 
-# lmkd thresholds must be re-asserted in the PRODUCT property space.
+# lmkd thresholds in PRODUCT property space.
 #
-# MEASURED: with the lmkd block only in PRODUCT_PROPERTY_OVERRIDES (which this
-# tree routes to vendor/build.prop), the device reported ro.lmk.medium = 700,
-# not the 800 set here. Cause: phone-xhdpi-4096-dalvik-heap.mk (inherited
-# above, device.mk:16) contributes `ro.lmk.medium?=700` to
-# PRODUCT_PRODUCT_PROPERTIES, which lands in /product/etc/build.prop
-# (generated: out/target/product/a30s/system/product/etc/build.prop:99).
-# Plain ro.* keys are NOT namespaced, and the product property set is loaded
-# AFTER vendor's, so 700 overwrote our vendor-side 800.
-#
-# The same split is why ro.lmk.minfree_levels and ro.lmk.swap_boost_max were
-# absent from getprop on device even though both are present in the built
-# vendor/build.prop (lines 170 and 175): only /product/etc/build.prop was
-# proven to load for this key set on this layout.
-#
-# Fix: emit the whole lmkd block into PRODUCT_PRODUCT_PROPERTIES as well, from
-# a block that comes AFTER the inherit, so each key appears later in the same
-# generated file and therefore wins. Kept in vendor/build.prop too so the
-# tuning survives either load order.
+# Kernel 4.4 ships CONFIG_ANDROID_LOW_MEMORY_KILLER=y with a writable
+# /sys/module/lowmemorykiller/parameters/minfree, so lmkd.cpp unconditionally
+# sets use_inkernel_interface=true and forwards ro.lmk.minfree_levels into the
+# in-kernel LMK driver (userspace PSI-only ro.lmk.* knobs are ignored while
+# in-kernel LMK is active). Keep minfree_levels in PRODUCT_PRODUCT_PROPERTIES
+# (after phone-xhdpi-4096-dalvik-heap.mk) so product build.prop delivers it;
+# ro.lmk.debug=true is gated strictly to lineage_a30s_testing.mk.
 PRODUCT_PRODUCT_PROPERTIES += \
-    ro.lmk.use_psi=true \
-    ro.lmk.low=1001 \
-    ro.lmk.medium=800 \
-    ro.lmk.critical=0 \
-    ro.lmk.critical_upgrade=false \
-    ro.lmk.upgrade_pressure=60 \
-    ro.lmk.downgrade_pressure=100 \
-    ro.lmk.kill_heaviest_task=true \
-    ro.lmk.kill_timeout_ms=100 \
     ro.lmk.use_minfree_levels=true \
-    ro.lmk.minfree_levels=4096:0,12288:100,16384:200,24576:250,61440:900,81920:950 \
-    ro.lmk.swap_util_max=90 \
-    ro.lmk.swap_free_low_percentage=10 \
-    ro.lmk.thrashing_limit=30 \
-    ro.lmk.thrashing_limit_decay=10 \
-    ro.lmk.swap_boost_max=100 \
-    ro.lmk.debug=true
+    ro.lmk.minfree_levels=4096:0,12288:100,16384:200,24576:250,61440:900,81920:950
 
 # Target Info
 TARGET_DEVICE := a30s
@@ -228,7 +202,8 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/prebuilt/Changelog.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/Changelog.txt
 
 PRODUCT_COPY_FILES += \
-    frameworks/native/data/etc/android.hardware.fingerprint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.fingerprint.xml
+    frameworks/native/data/etc/android.hardware.fingerprint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.fingerprint.xml \
+    frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml
 
 # Overlay
 DEVICE_PACKAGE_OVERLAYS += $(LOCAL_PATH)/overlay
@@ -311,56 +286,6 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # formatted /data comes up on 3G. See RILConstants.PREFERRED_NETWORK_MODE.
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.telephony.default_network=9,9
-
-# LMK tuning for 2.7GB RAM + zram, now wired to KERNEL PSI (not vmpressure).
-#
-# The kernel side of PSI is in place: CONFIG_PSI=y in the defconfigs and
-# psi=1 on BOARD_KERNEL_CMDLINE. lmkd reads pressure through libpsi, which
-# opens /proc/pressure/{io,memory,cpu} O_WRONLY and writes
-# "some <threshold_us> <window_us>". Until now every threshold below was
-# unset, so lmkd fell back to vmpressure-style defaults and the PSI signal
-# changed nothing - kernel PSI was only half the feature.
-#
-# Sized for THIS device (2.7 GB / 3860 mAh), not copied from a 4 GB reference:
-#   * minfree_levels keep cached tiers high (240/320 MiB = 61440/81920 pages)
-#     and background/visible tiers at 48/64/96 MiB (12288/16384/24576), while
-#     lowering adj-0 to 16 MiB (4096 pages): with zone Normal high=24094 pages
-#     (94.1 MiB) and ~6356 CMA pages, lowmem_scan's other_free is negative
-#     under kswapd, leaving other_file as the sole gate; unpinned mapped code
-#     (mapped - unevictable) is ~45.1 MiB, so 48 MiB clipped 1.60 GiB
-#     foreground workloads while 584 MiB swap was still free.
-#     ProcessList.updateOomLevels() parses ro.lmk.minfree_levels into LMK_TARGET.
-#   * upgrade_pressure=60 lets lmkd escalate to the medium PSI level while
-#     ~40% of the window is still clean; downgrade_pressure=100 so it backs
-#     off only once pressure fully clears. Aggressive escalation is correct
-#     on 2.7 GB with zram writeback: stalls are expensive here.
-#   * ro.lmk.critical=0 with critical_upgrade=false - no separate critical
-#     kill tier; the medium PSI level plus kill_heaviest_task does the work.
-#     Avoids double-killing on a device with little headroom.
-#   * swap_util_max=90 stops swapping into zram at 90% use so the backing
-#     partition (once the repartition lands) keeps headroom.
-#   * ro.lmk.debug stays TRUE deliberately: it was enabled for the OOM
-#     forensics round and is the evidence channel for Phase 1 bug #4
-#     (BatteryStats per-app mAh = 0). Do not disable it before that is
-#     closed.
-PRODUCT_PROPERTY_OVERRIDES += \
-    ro.lmk.use_psi=true \
-    ro.lmk.low=1001 \
-    ro.lmk.medium=800 \
-    ro.lmk.critical=0 \
-    ro.lmk.critical_upgrade=false \
-    ro.lmk.upgrade_pressure=60 \
-    ro.lmk.downgrade_pressure=100 \
-    ro.lmk.kill_heaviest_task=true \
-    ro.lmk.kill_timeout_ms=100 \
-    ro.lmk.use_minfree_levels=true \
-    ro.lmk.minfree_levels=4096:0,12288:100,16384:200,24576:250,61440:900,81920:950 \
-    ro.lmk.swap_util_max=90 \
-    ro.lmk.swap_free_low_percentage=10 \
-    ro.lmk.thrashing_limit=30 \
-    ro.lmk.thrashing_limit_decay=10 \
-    ro.lmk.swap_boost_max=100 \
-    ro.lmk.debug=true
 
 # ART dex2oat threading: AOSP's guidance is that the thread count should equal
 # the number of CPUs in the CPU set. This SoC has 8 CPUs, all present and

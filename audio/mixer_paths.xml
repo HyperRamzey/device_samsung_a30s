@@ -83,6 +83,7 @@
 
 	<ctl name="HP HP On" value="0" />
 	<ctl name="EP EP On" value="0" />
+	<ctl name="DAC Gain" value="55" />
 	<ctl name="MonoMix Mode" value="Disable" />
 	<ctl name="LR_DATA_SW(1:swap_0:normal)" value="0" />
 	<ctl name="Mono Mix(1:en_0:dis)" value="1" />
@@ -293,6 +294,7 @@
 	<path name="speaker-dualmono">
 		<path name="route-spkamp-playback" />
 		<path name="dev-speaker" />
+		<ctl name="DAC Gain" value="55" />
 		<ctl name="EP EP On" value="1" />
 		<ctl name="Earphone Volume" value="0" />
 	</path>
@@ -359,9 +361,12 @@
 	</path>
 
 	<!-- Ringtones and notification alert sounds play the same L|R split as
-	     media (user request 2026-09-18). -->
+	     media (user request 2026-09-18). Explicit DAC Gain=55 prevents earpiece
+	     overdrive when transitioning from handset/headset (DAC Gain 144-150)
+	     because vendor mixer_gains.xml's gain-ringtone-speaker omits DAC Gain. -->
 	<path name="ringtone-speaker">
 		<path name="media-speaker" />
+		<ctl name="DAC Gain" value="55" />
 	</path>
 
 	<path name="ringtone-headset">

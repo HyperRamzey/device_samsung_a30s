@@ -80,4 +80,5 @@ PRODUCT_NAME := lineage_a30s_testing
 DEVICE_PACKAGE_OVERLAYS := $(LOCAL_PATH)/overlay-lineage-testing $(DEVICE_PACKAGE_OVERLAYS)
 
 PRODUCT_PRODUCT_PROPERTIES += \
-    service.adb.root=1
+    service.adb.root=1 \
+    ro.lmk.debug=true

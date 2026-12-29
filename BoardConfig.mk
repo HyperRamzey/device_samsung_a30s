@@ -23,12 +23,15 @@ TARGET_SCREEN_DENSITY := 280
 BOARD_KERNEL_CMDLINE := androidboot.hardware=exynos7904 psi=1
 
 TARGET_KERNEL_CONFIG := full/exynos7885-a30s_defconfig
-# Use prebuilt clang for host tools (Debian gcc-14 errors on implicit decls in 4.4 vendor scripts)
-# a30s: Neutron Clang 24 builds the kernel (proven trial-3); host tools stay on stock r563880c (Neutron segfaults host binaries vs glibc-2.17 sysroot)
+# Use prebuilt AOSP clang for host tools (Debian/Arch gcc errors on implicit decls in 4.4 scripts;
+# Neutron Clang 24 builds the kernel itself, while host tools stay on crDroid's active AOSP Clang
+# target because Neutron segfaults host binaries against the glibc-2.17 sysroot).
 # Portable: native Arch exports TARGET_KERNEL_CLANG_PATH=/mnt/aosp/toolchains/neutron-clang-24
 # from hm_mod/lib/derp_env.sh; without it this falls back to $(HOME)/toolchains (the WSL layout).
+# Append (+=) rather than clobbering BoardConfigCommon.mk's OBJCOPY/OBJDUMP/NM/AR flags.
 TARGET_KERNEL_CLANG_PATH ?= $(HOME)/toolchains
-TARGET_KERNEL_ADDITIONAL_FLAGS := HOSTCC=$(shell pwd)/prebuilts/clang/host/linux-x86/clang-r563880c/bin/clang HOSTCXX=$(shell pwd)/prebuilts/clang/host/linux-x86/clang-r563880c/bin/clang++ CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- STRIP=$(shell pwd)/prebuilts/clang/host/linux-x86/clang-r563880c/bin/llvm-strip
+_A30S_AOSP_CLANG_VER := $(or $(LLVM_AOSP_PREBUILTS_VERSION),clang-r563880c)
+TARGET_KERNEL_ADDITIONAL_FLAGS += HOSTCC=$(shell pwd)/prebuilts/clang/host/linux-x86/$(_A30S_AOSP_CLANG_VER)/bin/clang HOSTCXX=$(shell pwd)/prebuilts/clang/host/linux-x86/$(_A30S_AOSP_CLANG_VER)/bin/clang++ STRIP=$(shell pwd)/prebuilts/clang/host/linux-x86/$(_A30S_AOSP_CLANG_VER)/bin/llvm-strip
 
 # Partitions
 #
